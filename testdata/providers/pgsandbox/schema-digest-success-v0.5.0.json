@@ -1,0 +1,28 @@
+{
+  "ok": true,
+  "summary": "Tool completed successfully.",
+  "warnings": [],
+  "errors": [],
+  "detailHandles": [],
+  "result": {
+    "databaseId": "db-018f",
+    "databaseName": "pgsandbox_task_018f",
+    "digestVersion": 3,
+    "checksum": "sha256:abc123",
+    "relationCounts": {"tables": 1, "partitionedTables": 0, "views": 0, "materializedViews": 0, "foreignTables": 0, "other": 0},
+    "columnCount": 1,
+    "constraintCount": 1,
+    "indexCount": 1,
+    "extensionCount": 1,
+    "tables": [{
+      "schema": "public",
+      "name": "widgets",
+      "relationKind": "table",
+      "columns": [{"name": "id", "dataType": "uuid", "nullable": false, "defaultExpression": "gen_random_uuid()", "generatedExpression": null}],
+      "constraints": [{"name": "widgets_pkey", "constraintType": "primary_key", "definitionHash": "def1", "updateAction": null, "deleteAction": null}],
+      "indexes": [{"name": "widgets_pkey", "definitionHash": "idx1"}],
+      "viewDefinitionHash": null
+    }],
+    "extensions": [{"name": "pgcrypto", "version": "1.3"}]
+  }
+}
