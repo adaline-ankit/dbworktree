@@ -1,0 +1,77 @@
+package killshot
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+type recordingCommandRunner struct {
+	command ChildCommand
+	result  CommandEvidence
+	err     error
+}
+
+func (r *recordingCommandRunner) Run(_ context.Context, command ChildCommand) (CommandEvidence, error) {
+	r.command = command
+	return r.result, r.err
+}
+
+func TestNamedMigrationIsRepositoryBoundAndInjectsAuthorityOnlyInChildEnvironment(t *testing.T) {
+	repo := t.TempDir()
+	migrations := filepath.Join(repo, "migrations")
+	if err := os.Mkdir(migrations, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(migrations, "001_accounts.sql")
+	if err := os.WriteFile(path, []byte("create table accounts(id bigint);\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runner := &recordingCommandRunner{result: CommandEvidence{ExitCode: 0, Stdout: []byte("CREATE TABLE\n")}}
+	command := NamedMigration{Name: "migrate", RelativePath: "migrations/001_accounts.sql", Executable: "/opt/homebrew/bin/psql"}
+	result, err := RunNamedMigration(context.Background(), runner, repo, command, "postgres://user:secret-canary@127.0.0.1/db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.ExitCode != 0 || runner.command.Env["PGPASSWORD"] != "secret-canary" || runner.command.Env["PGDATABASE"] != "db" {
+		t.Fatalf("unexpected command/result: %#v %#v", runner.command, result)
+	}
+	joined := strings.Join(runner.command.Args, " ")
+	if strings.Contains(joined, "secret-canary") || strings.Contains(result.String(), "secret-canary") {
+		t.Fatal("credential escaped child environment")
+	}
+	resolvedPath, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runner.command.Args[0] != "--no-psqlrc" || runner.command.Args[len(runner.command.Args)-1] != resolvedPath {
+		t.Fatalf("command is not the pinned named migration: %#v", runner.command)
+	}
+}
+
+func TestNamedMigrationRejectsTraversalAndUnsafeRunnerOutput(t *testing.T) {
+	runner := &recordingCommandRunner{}
+	_, err := RunNamedMigration(context.Background(), runner, t.TempDir(), NamedMigration{Name: "migrate", RelativePath: "../escape.sql", Executable: "psql"}, "secret")
+	assertLeaseCode(t, err, CodeSandboxDenied)
+
+	runner.err = errors.New("postgres://secret-canary")
+	repo := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repo, "migration.sql"), []byte("select 1;"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = RunNamedMigration(context.Background(), runner, repo, NamedMigration{Name: "migrate", RelativePath: "migration.sql", Executable: "psql"}, "secret")
+	if err == nil || strings.Contains(err.Error(), "secret-canary") {
+		t.Fatalf("runner error not safely typed: %v", err)
+	}
+}
+
+func TestKnownChildAuthorityIsRedactedFromCapturedOutput(t *testing.T) {
+	authority := "postgres://user:secret-canary@localhost/db"
+	got := redactKnown([]byte("debug "+authority+" done"), []string{authority})
+	if strings.Contains(string(got), "secret-canary") || string(got) != "debug <redacted> done" {
+		t.Fatalf("redacted output = %q", got)
+	}
+}
