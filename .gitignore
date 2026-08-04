@@ -1,0 +1,20 @@
+# Build output
+/bin/
+/dist/
+/coverage/
+*.out
+
+# Local and secret-bearing state
+/.dbworktree/
+/.env
+/.env.*
+*.local
+
+# Editors and operating systems
+.DS_Store
+.idea/
+.vscode/
+
+# Temporary benchmark artifacts
+/spikes/results/raw/
+/tmp/
