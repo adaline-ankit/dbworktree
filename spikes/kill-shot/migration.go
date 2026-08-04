@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -113,17 +114,7 @@ func redactKnown(payload []byte, secrets []string) []byte {
 
 func removeEnvironmentKey(environment []string, key string) []string {
 	prefix := key + "="
-	return slicesDelete(environment, func(entry string) bool { return strings.HasPrefix(entry, prefix) })
-}
-
-func slicesDelete(values []string, remove func(string) bool) []string {
-	kept := values[:0]
-	for _, value := range values {
-		if !remove(value) {
-			kept = append(kept, value)
-		}
-	}
-	return kept
+	return slices.DeleteFunc(environment, func(entry string) bool { return strings.HasPrefix(entry, prefix) })
 }
 
 // RunNamedMigration permits only a pre-resolved repository file and places

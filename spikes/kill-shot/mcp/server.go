@@ -114,8 +114,24 @@ func safeHandler[Input, Output any](handler func(context.Context, Input) (Output
 		output, err := handler(ctx, input)
 		if err != nil {
 			var zero Output
+			var safe interface{ SafeCode() string }
+			if errors.As(err, &safe) && isSafeCode(safe.SafeCode()) {
+				return nil, zero, errors.New("dbworktree tool failed: " + safe.SafeCode())
+			}
 			return nil, zero, errors.New("dbworktree tool failed")
 		}
 		return nil, output, nil
 	}
+}
+
+func isSafeCode(code string) bool {
+	if code == "" {
+		return false
+	}
+	for _, character := range code {
+		if (character < 'a' || character > 'z') && (character < '0' || character > '9') && character != '_' {
+			return false
+		}
+	}
+	return true
 }

@@ -38,6 +38,13 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("kill-shot %s failed: %s", e.Operation, e.Code)
 }
 
+func (e *Error) SafeCode() string {
+	if e == nil {
+		return ""
+	}
+	return string(e.Code)
+}
+
 type Capability string
 
 const (
@@ -223,8 +230,17 @@ func (c *Catalog) save(file catalogFile) error {
 func validateLease(lease Lease) error {
 	if lease.SchemaVersion != 1 || lease.Handle == "" || lease.Generation == 0 || lease.State != LeaseActive ||
 		lease.Identity.RepositoryRoot == "" || lease.Identity.WorktreePath == "" || lease.Identity.HeadCommit == "" ||
-		lease.Binding.Provider == "" || lease.Binding.ProviderVersion == "" || lease.Binding.ResourceID == "" || lease.Binding.OwnershipNonce == "" {
+		lease.Binding.Provider == "" || lease.Binding.ProviderVersion == "" || lease.Binding.ResourceID == "" || lease.Binding.OwnershipNonce == "" ||
+		lease.ExpiresAt.IsZero() || len(lease.Allowed) == 0 {
 		return typed(CodeInvalidRequest, "attach")
+	}
+	known := map[Capability]bool{CapabilityFingerprint: true, CapabilityNamedMigration: true, CapabilityFinalize: true}
+	seen := make(map[Capability]bool, len(lease.Allowed))
+	for _, capability := range lease.Allowed {
+		if !known[capability] || seen[capability] {
+			return typed(CodeInvalidRequest, "attach")
+		}
+		seen[capability] = true
 	}
 	return nil
 }

@@ -71,6 +71,8 @@ func TestCatalogFailsClosedOnWriterConflictStaleGenerationAndCorruption(t *testi
 		SchemaVersion: 1,
 		Handle:        "lease_01",
 		Generation:    1,
+		ExpiresAt:     time.Date(2026, 8, 5, 12, 0, 0, 0, time.UTC),
+		Allowed:       []Capability{CapabilityFingerprint},
 		Identity: WorktreeIdentity{
 			RepositoryRoot: "/repo", WorktreePath: "/repo/task", HeadCommit: "head-a", DirtyDigest: "dirty-a",
 		},
@@ -96,6 +98,27 @@ func TestCatalogFailsClosedOnWriterConflictStaleGenerationAndCorruption(t *testi
 	}
 	_, err = NewCatalog(path).Status(first.Handle)
 	assertLeaseCode(t, err, CodeCatalogCorrupt)
+}
+
+func TestCatalogRejectsMalformedExpiryAndCapabilitySet(t *testing.T) {
+	base := Lease{
+		SchemaVersion: 1, Handle: "lease_01", Generation: 1, State: LeaseActive,
+		ExpiresAt: time.Date(2026, 8, 5, 12, 0, 0, 0, time.UTC),
+		Identity:  WorktreeIdentity{RepositoryRoot: "/repo", WorktreePath: "/repo/task", HeadCommit: "head", DirtyDigest: "clean"},
+		Allowed:   []Capability{CapabilityFingerprint},
+		Binding:   ProviderBinding{Provider: "pgsandbox", ProviderVersion: "0.5.0", ResourceID: "db-1", OwnershipNonce: "nonce-1"},
+	}
+	for _, mutate := range []func(*Lease){
+		func(lease *Lease) { lease.ExpiresAt = time.Time{} },
+		func(lease *Lease) { lease.Allowed = nil },
+		func(lease *Lease) { lease.Allowed = []Capability{"arbitrary-sql"} },
+		func(lease *Lease) { lease.Allowed = []Capability{CapabilityFingerprint, CapabilityFingerprint} },
+	} {
+		candidate := base
+		mutate(&candidate)
+		_, _, err := NewCatalog(filepath.Join(t.TempDir(), "catalog.json")).Attach(candidate)
+		assertLeaseCode(t, err, CodeInvalidRequest)
+	}
 }
 
 func assertLeaseCode(t *testing.T, err error, want ErrorCode) {

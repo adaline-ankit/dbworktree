@@ -37,6 +37,10 @@ func TestLiveLifecycle(t *testing.T) {
 			t.Errorf("cleanup Delete() error = %v", err)
 		}
 	})
+	listed, err := adapter.List(ctx, ListRequest{Owner: "dbworktree-u9-live-test", IncludeExpired: true, AllVersions: true})
+	if err != nil || len(listed.Workspaces) != 1 || listed.Workspaces[0].DatabaseID != databaseID || listed.Failures != 0 || listed.Truncated {
+		t.Fatalf("List() did not preserve the live omitted-empty-fields contract: count=%d failures=%d truncated=%v err=%v", len(listed.Workspaces), listed.Failures, listed.Truncated, err)
+	}
 	authority, err := adapter.ResolveConnection(ctx, databaseID)
 	if err != nil {
 		t.Fatalf("ResolveConnection() error = %v", err)

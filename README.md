@@ -25,6 +25,8 @@ The only authorized implementation unit is the PGSandbox-overlap kill shot:
 
 The result must be an explicit `go`, `narrow`, `upstream`, or `stop` decision. Durable product architecture does not begin before that gate.
 
+The measured U9 outcome is **NARROW**: continue only with the durable worktree-lease and verifiable-evidence wedge above PGSandbox. Read the [decision record](spikes/results/decision.md) and [provider-capability record](spikes/results/provider-capabilities.md).
+
 ## Security boundary
 
 The intended v1 boundary is broker-mediated authority and containment of repository subprocesses. It does not claim to contain an unrestricted coding agent running as the same operating-system user. Source credentials and production mutation remain out of scope.

@@ -16,6 +16,11 @@ type fakeService struct {
 	err    error
 }
 
+type safeServiceError struct{}
+
+func (safeServiceError) Error() string    { return "sensitive internal detail" }
+func (safeServiceError) SafeCode() string { return "lease_stale_generation" }
+
 func (f *fakeService) Attach(context.Context, AttachInput) (AttachOutput, error) {
 	return f.attach, f.err
 }
@@ -97,5 +102,27 @@ func TestServerDoesNotPassServiceErrorsOrCredentialsToMCP(t *testing.T) {
 	payload, _ := json.Marshal(result)
 	if err != nil || result == nil || !result.IsError || strings.Contains(string(payload), "secret-canary") || strings.Contains(string(payload), "postgres://") {
 		t.Fatalf("service error escaped MCP boundary: result=%s err=%v", payload, err)
+	}
+}
+
+func TestServerPreservesOnlyStableSafeErrorCode(t *testing.T) {
+	ctx := context.Background()
+	server := NewServer(&fakeService{err: safeServiceError{}})
+	serverTransport, clientTransport := mcp.NewInMemoryTransports()
+	serverSession, err := server.Connect(ctx, serverTransport, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer serverSession.Close()
+	client := mcp.NewClient(&mcp.Implementation{Name: "kill-shot-test", Version: "0"}, nil)
+	clientSession, err := client.Connect(ctx, clientTransport, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer clientSession.Close()
+	result, err := clientSession.CallTool(ctx, &mcp.CallToolParams{Name: "lease_status", Arguments: map[string]any{"leaseHandle": "lease_01"}})
+	payload, _ := json.Marshal(result)
+	if err != nil || !result.IsError || !strings.Contains(string(payload), "lease_stale_generation") || strings.Contains(string(payload), "sensitive internal detail") {
+		t.Fatalf("stable safe code mapping failed: result=%s err=%v", payload, err)
 	}
 }

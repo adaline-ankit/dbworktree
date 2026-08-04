@@ -27,7 +27,6 @@
         "expiresInSeconds": 3600
       }
     ],
-    "truncated": false,
-    "failures": []
+    "truncated": false
   }
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"strings"
 	"time"
 )
@@ -105,8 +106,12 @@ func (a *Adapter) Create(ctx context.Context, request CreateRequest) (CreateOutc
 	}
 
 	var providerErr *Error
-	if errors.As(err, &providerErr) && providerErr.Code == CodeProviderRejected {
-		return CreateOutcome{}, err
+	if errors.As(err, &providerErr) {
+		if providerErr.Code == CodeProviderRejected ||
+			(providerErr.Code == CodeSubprocessFailure && !providerErr.Ambiguous) ||
+			providerErr.Code == CodeInvalidRequest || providerErr.Code == CodeIncompatibleVersion || providerErr.Code == CodeCapabilityUnavailable {
+			return CreateOutcome{}, err
+		}
 	}
 	if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return CreateOutcome{Status: CreateStatusQuarantined}, typed(CodeCanceled, "create_database")
@@ -144,7 +149,7 @@ func (a *Adapter) List(ctx context.Context, request ListRequest) (ListResult, er
 	}
 	if (request.AllVersions && output.Scope != "allVersions") ||
 		(!request.AllVersions && output.Scope != "profile") ||
-		output.Profiles == nil || output.Databases == nil || output.Failures == nil {
+		output.Profiles == nil || output.Databases == nil {
 		return ListResult{}, typed(CodeUnknownSchema, "list_databases")
 	}
 	workspaces := make([]Workspace, 0, len(output.Databases))
@@ -214,13 +219,13 @@ func (a *Adapter) invoke(ctx context.Context, tool string, input, output any) er
 		return commandError(ctx, tool, err)
 	}
 	if len(result.Stdout) == 0 {
-		return typed(CodeSubprocessFailure, tool)
+		return &Error{Code: CodeSubprocessFailure, Operation: tool, Ambiguous: true}
 	}
 	if err := decodeEnvelope(tool, result.Stdout, output); err != nil {
 		return err
 	}
 	if result.ExitCode != 0 {
-		return typed(CodeSubprocessFailure, tool)
+		return &Error{Code: CodeSubprocessFailure, Operation: tool, Ambiguous: true}
 	}
 	return nil
 }
@@ -234,18 +239,22 @@ type envelopeError struct {
 }
 
 func decodeEnvelope(operation string, payload []byte, output any) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(payload, &fields); err != nil {
-		return typed(CodeMalformedResponse, operation)
+	var fields struct {
+		OK            json.RawMessage `json:"ok"`
+		Summary       json.RawMessage `json:"summary"`
+		Warnings      json.RawMessage `json:"warnings"`
+		Errors        json.RawMessage `json:"errors"`
+		DetailHandles json.RawMessage `json:"detailHandles"`
+		Result        json.RawMessage `json:"result"`
 	}
-	allowed := map[string]bool{"ok": true, "summary": true, "warnings": true, "errors": true, "detailHandles": true, "result": true}
-	for key := range fields {
-		if !allowed[key] {
+	if err := strictDecode(payload, &fields); err != nil {
+		if strings.Contains(err.Error(), "unknown field") {
 			return typed(CodeUnknownSchema, operation)
 		}
+		return typed(CodeMalformedResponse, operation)
 	}
-	for _, required := range []string{"ok", "summary", "warnings", "errors", "detailHandles"} {
-		if value, ok := fields[required]; !ok || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+	for _, required := range []json.RawMessage{fields.OK, fields.Summary, fields.Warnings, fields.Errors, fields.DetailHandles} {
+		if len(required) == 0 || bytes.Equal(bytes.TrimSpace(required), []byte("null")) {
 			return typed(CodeUnknownSchema, operation)
 		}
 	}
@@ -254,11 +263,11 @@ func decodeEnvelope(operation string, payload []byte, output any) error {
 	var warnings []string
 	var providerErrors []envelopeError
 	var detailHandles []json.RawMessage
-	if strictDecode(fields["ok"], &ok) != nil ||
-		strictDecode(fields["summary"], &summary) != nil ||
-		strictDecode(fields["warnings"], &warnings) != nil ||
-		strictDecode(fields["errors"], &providerErrors) != nil ||
-		strictDecode(fields["detailHandles"], &detailHandles) != nil {
+	if strictDecode(fields.OK, &ok) != nil ||
+		strictDecode(fields.Summary, &summary) != nil ||
+		strictDecode(fields.Warnings, &warnings) != nil ||
+		strictDecode(fields.Errors, &providerErrors) != nil ||
+		strictDecode(fields.DetailHandles, &detailHandles) != nil {
 		return typed(CodeUnknownSchema, operation)
 	}
 	if !ok {
@@ -269,11 +278,10 @@ func decodeEnvelope(operation string, payload []byte, output any) error {
 		}
 		return providerErr
 	}
-	result, exists := fields["result"]
-	if !exists || bytes.Equal(bytes.TrimSpace(result), []byte("null")) {
+	if len(fields.Result) == 0 || bytes.Equal(bytes.TrimSpace(fields.Result), []byte("null")) {
 		return typed(CodeUnknownSchema, operation)
 	}
-	if err := strictDecode(result, output); err != nil {
+	if err := strictDecode(fields.Result, output); err != nil {
 		if strings.Contains(err.Error(), "unknown field") {
 			return typed(CodeUnknownSchema, operation)
 		}
@@ -308,9 +316,9 @@ func validateCreateRequest(request CreateRequest) error {
 func commandError(ctx context.Context, operation string, err error) error {
 	if errors.Is(err, context.Canceled) || errors.Is(ctx.Err(), context.Canceled) ||
 		errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return typed(CodeCanceled, operation)
+		return &Error{Code: CodeCanceled, Operation: operation, Ambiguous: true}
 	}
-	return typed(CodeSubprocessFailure, operation)
+	return &Error{Code: CodeSubprocessFailure, Operation: operation, Ambiguous: errors.Is(err, ErrResponseLost) || errors.Is(err, ErrOutputLimit)}
 }
 
 func typed(code ErrorCode, operation string) *Error {
@@ -479,9 +487,5 @@ func (output *deleteOutput) UnmarshalJSON(payload []byte) error {
 }
 
 func cloneLabels(labels map[string]string) map[string]string {
-	cloned := make(map[string]string, len(labels))
-	for key, value := range labels {
-		cloned[key] = value
-	}
-	return cloned
+	return maps.Clone(labels)
 }

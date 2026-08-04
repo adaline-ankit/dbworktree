@@ -192,6 +192,15 @@ func TestLostCreateResponseQuarantinesZeroOrMultipleMatches(t *testing.T) {
 	}
 }
 
+func TestCreateDoesNotRecoverDeterministicSubprocessStartupFailure(t *testing.T) {
+	runner := &scriptedRunner{steps: []scriptedStep{{err: errors.New("binary not found")}}}
+	_, err := newTestAdapter(runner).Create(context.Background(), testCreateRequest())
+	assertErrorCode(t, err, CodeSubprocessFailure)
+	if len(runner.calls) != 1 {
+		t.Fatalf("deterministic startup failure triggered recovery: calls=%d", len(runner.calls))
+	}
+}
+
 func TestSchemaDigestAndDelete(t *testing.T) {
 	runner := &scriptedRunner{steps: []scriptedStep{
 		{stdout: fixture(t, "schema-digest-success-v0.5.0.json")},

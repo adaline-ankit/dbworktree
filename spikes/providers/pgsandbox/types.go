@@ -45,6 +45,7 @@ type Error struct {
 	Operation    string
 	ProviderCode string
 	Category     string
+	Ambiguous    bool
 }
 
 func (e *Error) Error() string {
@@ -55,6 +56,13 @@ func (e *Error) Error() string {
 		return fmt.Sprintf("pgsandbox %s failed: %s (%s)", e.Operation, e.Code, e.ProviderCode)
 	}
 	return fmt.Sprintf("pgsandbox %s failed: %s", e.Operation, e.Code)
+}
+
+func (e *Error) SafeCode() string {
+	if e == nil {
+		return ""
+	}
+	return string(e.Code)
 }
 
 type Capability string
