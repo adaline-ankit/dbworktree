@@ -79,6 +79,25 @@ func TestNamedMigrationRejectsTraversalAndUnsafeRunnerOutput(t *testing.T) {
 	}
 }
 
+func TestNamedMigrationRejectsNonPSQLExecutable(t *testing.T) {
+	repo := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repo, "migration.sql"), []byte("select 1;"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runner := &recordingCommandRunner{result: CommandEvidence{ExitCode: 0}}
+	_, err := RunNamedMigration(
+		context.Background(),
+		runner,
+		repo,
+		NamedMigration{Name: "migrate", RelativePath: "migration.sql", Executable: "/usr/bin/postgres"},
+		"postgres://user:password@127.0.0.1/db",
+	)
+	assertLeaseCode(t, err, CodeInvalidRequest)
+	if runner.command.Executable != "" {
+		t.Fatalf("non-psql executable reached runner: %#v", runner.command)
+	}
+}
+
 func TestKnownChildAuthorityIsRedactedFromCapturedOutput(t *testing.T) {
 	authority := "postgres://user:secret-canary@localhost/db"
 	got := redactKnown([]byte("debug "+authority+" done"), []string{authority})

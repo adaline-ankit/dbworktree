@@ -118,11 +118,12 @@ func childEnvironment(values map[string]string) []string {
 	return environment
 }
 
-// RunNamedMigration permits only a pre-resolved repository file and places
-// disposable workspace authority in the child environment, never argv.
+// RunNamedMigration invokes only an absolute path to the psql executable with
+// a pre-resolved repository file and places disposable workspace authority in
+// the child environment, never argv.
 // The production OCI sandbox is deliberately outside U9.
 func RunNamedMigration(ctx context.Context, runner CommandRunner, repositoryRoot string, command NamedMigration, authority string) (CommandEvidence, error) {
-	if runner == nil || repositoryRoot == "" || command.Name == "" || !filepath.IsAbs(command.Executable) || command.RelativePath == "" || authority == "" {
+	if runner == nil || repositoryRoot == "" || command.Name == "" || !filepath.IsAbs(command.Executable) || filepath.Base(command.Executable) != "psql" || command.RelativePath == "" || authority == "" {
 		return CommandEvidence{}, typed(CodeInvalidRequest, "run_migration")
 	}
 	root, err := filepath.Abs(repositoryRoot)

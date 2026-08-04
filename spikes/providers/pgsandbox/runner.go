@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os/exec"
+	"path/filepath"
 )
 
 // ExecRunner is the real no-shell subprocess boundary. It never incorporates
@@ -13,6 +14,9 @@ import (
 type ExecRunner struct{}
 
 func (ExecRunner) Run(ctx context.Context, command Command) (CommandResult, error) {
+	if !filepath.IsAbs(command.Name) {
+		return CommandResult{}, errors.New("provider executable must be an absolute path")
+	}
 	if command.MaxOutputBytes <= 0 {
 		command.MaxOutputBytes = defaultOutputLimit
 	}

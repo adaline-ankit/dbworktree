@@ -235,6 +235,13 @@ func TestCreateDoesNotRecoverDeterministicSubprocessStartupFailure(t *testing.T)
 	}
 }
 
+func TestExecRunnerRejectsRelativeExecutableBeforeProcessCreation(t *testing.T) {
+	_, err := (ExecRunner{}).Run(context.Background(), Command{Name: "pgsandbox"})
+	if err == nil || !strings.Contains(err.Error(), "absolute path") {
+		t.Fatalf("relative executable was not rejected: %v", err)
+	}
+}
+
 func TestCreateQuarantinesUnknownProviderSchemaWithoutAcceptingRediscovery(t *testing.T) {
 	runner := &scriptedRunner{steps: []scriptedStep{
 		{stdout: fixture(t, "unknown-envelope-v0.6.0.json")},
