@@ -21,6 +21,11 @@ type safeServiceError struct{}
 func (safeServiceError) Error() string    { return "sensitive internal detail" }
 func (safeServiceError) SafeCode() string { return "lease_stale_generation" }
 
+type unsafeServiceError struct{}
+
+func (unsafeServiceError) Error() string    { return "unsafe internal detail" }
+func (unsafeServiceError) SafeCode() string { return "Lease-Stale" }
+
 func (f *fakeService) Attach(context.Context, AttachInput) (AttachOutput, error) {
 	return f.attach, f.err
 }
@@ -124,5 +129,27 @@ func TestServerPreservesOnlyStableSafeErrorCode(t *testing.T) {
 	payload, _ := json.Marshal(result)
 	if err != nil || !result.IsError || !strings.Contains(string(payload), `"schemaVersion":1`) || !strings.Contains(string(payload), `"error":{"code":"lease_stale_generation"}`) || strings.Contains(string(payload), "sensitive internal detail") {
 		t.Fatalf("stable safe code mapping failed: result=%s err=%v", payload, err)
+	}
+}
+
+func TestServerNormalizesUnsafeSafeCode(t *testing.T) {
+	ctx := context.Background()
+	server := NewServer(&fakeService{err: unsafeServiceError{}})
+	serverTransport, clientTransport := mcp.NewInMemoryTransports()
+	serverSession, err := server.Connect(ctx, serverTransport, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer serverSession.Close()
+	client := mcp.NewClient(&mcp.Implementation{Name: "kill-shot-test", Version: "0"}, nil)
+	clientSession, err := client.Connect(ctx, clientTransport, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer clientSession.Close()
+	result, err := clientSession.CallTool(ctx, &mcp.CallToolParams{Name: "lease_status", Arguments: map[string]any{"leaseHandle": "lease_01"}})
+	payload, _ := json.Marshal(result)
+	if err != nil || result == nil || !result.IsError || !strings.Contains(string(payload), `"schemaVersion":1`) || !strings.Contains(string(payload), `"error":{"code":"internal_error"}`) || strings.Contains(string(payload), "Lease-Stale") || strings.Contains(string(payload), "unsafe internal detail") {
+		t.Fatalf("unsafe safe code escaped MCP boundary: result=%s err=%v", payload, err)
 	}
 }

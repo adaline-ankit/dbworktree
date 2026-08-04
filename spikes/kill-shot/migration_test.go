@@ -98,6 +98,34 @@ func TestNamedMigrationRejectsNonPSQLExecutable(t *testing.T) {
 	}
 }
 
+func TestNamedMigrationRejectsInvalidPostgresAuthorities(t *testing.T) {
+	repo := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repo, "migration.sql"), []byte("select 1;"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	command := NamedMigration{Name: "migrate", RelativePath: "migration.sql", Executable: "/usr/bin/psql"}
+	tests := []struct {
+		name      string
+		authority string
+	}{
+		{name: "wrong scheme", authority: "mysql://user:password@127.0.0.1/db"},
+		{name: "missing user", authority: "postgres://127.0.0.1/db"},
+		{name: "missing password", authority: "postgres://user@127.0.0.1/db"},
+		{name: "missing database", authority: "postgres://user:password@127.0.0.1"},
+		{name: "malformed database path", authority: "postgres://user:password@127.0.0.1/%zz"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			runner := &recordingCommandRunner{result: CommandEvidence{ExitCode: 0}}
+			_, err := RunNamedMigration(context.Background(), runner, repo, command, test.authority)
+			assertLeaseCode(t, err, CodeInvalidRequest)
+			if runner.command.Executable != "" {
+				t.Fatalf("invalid authority reached runner: %#v", runner.command)
+			}
+		})
+	}
+}
+
 func TestKnownChildAuthorityIsRedactedFromCapturedOutput(t *testing.T) {
 	authority := "postgres://user:secret-canary@localhost/db"
 	got := redactKnown([]byte("debug "+authority+" done"), []string{authority})

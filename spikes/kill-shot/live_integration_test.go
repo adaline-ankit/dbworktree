@@ -21,7 +21,7 @@ func TestLiveConflictingWorktrees(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	provider := pgsandbox.New(pgsandbox.Config{Binary: providerBinary, ExpectedVersion: pgsandbox.PinnedVersion}, nil)
+	provider := pgsandbox.New(pgsandbox.Config{Binary: providerBinary}, nil)
 	if _, err := provider.Probe(ctx, pgsandbox.CapabilityFreshCreate, pgsandbox.CapabilityConnectionResolution, pgsandbox.CapabilitySchemaDigest, pgsandbox.CapabilityOwnedDelete); err != nil {
 		t.Fatalf("provider preflight: %v", err)
 	}

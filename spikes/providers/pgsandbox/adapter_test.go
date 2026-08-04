@@ -44,7 +44,7 @@ func fixture(t *testing.T, name string) string {
 }
 
 func newTestAdapter(r Runner) *Adapter {
-	return New(Config{Binary: "/opt/dbworktree/pgsandbox", ExpectedVersion: PinnedVersion}, r)
+	return New(Config{Binary: "/opt/dbworktree/pgsandbox"}, r)
 }
 
 func testCreateRequest() CreateRequest {

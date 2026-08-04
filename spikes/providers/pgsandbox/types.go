@@ -84,9 +84,8 @@ type ProviderInfo struct {
 }
 
 type Config struct {
-	Binary          string
-	ExpectedVersion string
-	MaxOutputBytes  int
+	Binary         string
+	MaxOutputBytes int
 }
 
 type Command struct {

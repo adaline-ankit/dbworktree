@@ -31,9 +31,6 @@ type Adapter struct {
 }
 
 func New(config Config, runner Runner) *Adapter {
-	if config.ExpectedVersion == "" {
-		config.ExpectedVersion = PinnedVersion
-	}
 	if config.MaxOutputBytes <= 0 {
 		config.MaxOutputBytes = defaultOutputLimit
 	}
@@ -57,7 +54,7 @@ func (a *Adapter) Probe(ctx context.Context, required ...Capability) (ProviderIn
 		return ProviderInfo{}, typed(CodeSubprocessFailure, "probe")
 	}
 	version := strings.TrimSpace(string(result.Stdout))
-	if version != a.config.ExpectedVersion || version != PinnedVersion {
+	if version != PinnedVersion {
 		return ProviderInfo{}, typed(CodeIncompatibleVersion, "probe")
 	}
 	for _, capability := range required {
