@@ -1,7 +1,9 @@
 # U9 decision: NARROW
 
-**Decision date:** 2026-08-05  
-**Decision owner:** Initial maintainer  
+**Decision date:** 2026-08-05
+
+**Decision owner:** Initial maintainer
+
 **Unit:** U9, PGSandbox-overlap kill shot and contract spike
 
 ## Decision

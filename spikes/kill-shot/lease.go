@@ -224,6 +224,14 @@ func (c *Catalog) save(file catalogFile) error {
 	if err := os.Rename(temporaryName, c.path); err != nil {
 		return typed(CodeCatalogCorrupt, "save_catalog")
 	}
+	directory, err := os.Open(filepath.Dir(c.path))
+	if err != nil {
+		return typed(CodeCatalogCorrupt, "save_catalog")
+	}
+	defer directory.Close()
+	if err := directory.Sync(); err != nil {
+		return typed(CodeCatalogCorrupt, "save_catalog")
+	}
 	return nil
 }
 

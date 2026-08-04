@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"maps"
 	"net/url"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -48,11 +48,9 @@ func (runner ExecCommandRunner) Run(ctx context.Context, command ChildCommand) (
 	}
 	process := exec.CommandContext(ctx, command.Executable, command.Args...)
 	process.Dir = command.Directory
-	process.Env = append([]string(nil), os.Environ()...)
+	process.Env = childEnvironment(command.Env)
 	secrets := make([]string, 0, len(command.Env))
-	for key, value := range command.Env {
-		process.Env = removeEnvironmentKey(process.Env, key)
-		process.Env = append(process.Env, key+"="+value)
+	for _, value := range command.Env {
 		secrets = append(secrets, value)
 	}
 	stdout := &boundedBuffer{remaining: limit}
@@ -112,16 +110,19 @@ func redactKnown(payload []byte, secrets []string) []byte {
 	return redacted
 }
 
-func removeEnvironmentKey(environment []string, key string) []string {
-	prefix := key + "="
-	return slices.DeleteFunc(environment, func(entry string) bool { return strings.HasPrefix(entry, prefix) })
+func childEnvironment(values map[string]string) []string {
+	environment := []string{"LC_ALL=C"}
+	for _, key := range slices.Sorted(maps.Keys(values)) {
+		environment = append(environment, key+"="+values[key])
+	}
+	return environment
 }
 
 // RunNamedMigration permits only a pre-resolved repository file and places
 // disposable workspace authority in the child environment, never argv.
 // The production OCI sandbox is deliberately outside U9.
 func RunNamedMigration(ctx context.Context, runner CommandRunner, repositoryRoot string, command NamedMigration, authority string) (CommandEvidence, error) {
-	if runner == nil || repositoryRoot == "" || command.Name == "" || command.Executable == "" || command.RelativePath == "" || authority == "" {
+	if runner == nil || repositoryRoot == "" || command.Name == "" || !filepath.IsAbs(command.Executable) || command.RelativePath == "" || authority == "" {
 		return CommandEvidence{}, typed(CodeInvalidRequest, "run_migration")
 	}
 	root, err := filepath.Abs(repositoryRoot)

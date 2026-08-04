@@ -8,7 +8,7 @@ import (
 
 func TestEvidenceSubjectRootIsDeterministicAndIndependentlyVerifiable(t *testing.T) {
 	input := EvidenceInput{
-		LeaseHandle: "lease_01", LeaseGeneration: 3,
+		LeaseID: "lease-record-01", LeaseGeneration: 3,
 		Repository:  RepositoryEvidence{HeadCommit: "abc", DirtyDigest: "sha256:clean", MigrationDigests: []string{"sha256:m2", "sha256:m1"}},
 		Provider:    ProviderEvidence{Name: "pgsandbox", Version: "0.5.0", BeforeFingerprint: "sha256:before", AfterFingerprint: "sha256:after"},
 		Limitations: []string{"no row-level diff", "same-user shell is outside boundary"},
@@ -32,6 +32,9 @@ func TestEvidenceSubjectRootIsDeterministicAndIndependentlyVerifiable(t *testing
 	}
 	if err := VerifyEvidence(first.SubjectRoot, first.SubjectJSON, first.Artifacts); err != nil {
 		t.Fatalf("VerifyEvidence() error = %v", err)
+	}
+	if bytes.Contains(first.SubjectJSON, []byte("leaseHandle")) {
+		t.Fatalf("evidence subject contains an agent capability handle: %s", first.SubjectJSON)
 	}
 
 	tampered := map[string][]byte{}

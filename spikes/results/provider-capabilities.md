@@ -1,7 +1,9 @@
 # U9 provider-capability record
 
-**Status:** Measured spike evidence, 2026-08-05  
-**Provider under test:** PGSandbox `0.5.0` (`540cb5653460b345c3382d26465de54a8670666f`)  
+**Status:** Measured spike evidence, 2026-08-05
+
+**Provider under test:** PGSandbox `0.5.0` (`540cb5653460b345c3382d26465de54a8670666f`)
+
 **Release archive SHA-256:** `0980ceab655ca7033ed95c75790c39bcfd006698e778e797b6196129e4e8333f`
 
 This record distinguishes behavior observed against a real provider from code-contract tests and paper-only mappings. It contains no database connection string, password, or reusable credential.

@@ -100,7 +100,7 @@ func TestServerDoesNotPassServiceErrorsOrCredentialsToMCP(t *testing.T) {
 	defer clientSession.Close()
 	result, err := clientSession.CallTool(ctx, &mcp.CallToolParams{Name: "lease_status", Arguments: map[string]any{"leaseHandle": "lease_01"}})
 	payload, _ := json.Marshal(result)
-	if err != nil || result == nil || !result.IsError || strings.Contains(string(payload), "secret-canary") || strings.Contains(string(payload), "postgres://") {
+	if err != nil || result == nil || !result.IsError || !strings.Contains(string(payload), `"code":"internal_error"`) || strings.Contains(string(payload), "secret-canary") || strings.Contains(string(payload), "postgres://") {
 		t.Fatalf("service error escaped MCP boundary: result=%s err=%v", payload, err)
 	}
 }
@@ -122,7 +122,7 @@ func TestServerPreservesOnlyStableSafeErrorCode(t *testing.T) {
 	defer clientSession.Close()
 	result, err := clientSession.CallTool(ctx, &mcp.CallToolParams{Name: "lease_status", Arguments: map[string]any{"leaseHandle": "lease_01"}})
 	payload, _ := json.Marshal(result)
-	if err != nil || !result.IsError || !strings.Contains(string(payload), "lease_stale_generation") || strings.Contains(string(payload), "sensitive internal detail") {
+	if err != nil || !result.IsError || !strings.Contains(string(payload), `"schemaVersion":1`) || !strings.Contains(string(payload), `"error":{"code":"lease_stale_generation"}`) || strings.Contains(string(payload), "sensitive internal detail") {
 		t.Fatalf("stable safe code mapping failed: result=%s err=%v", payload, err)
 	}
 }

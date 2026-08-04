@@ -112,6 +112,9 @@ func (a *Adapter) Create(ctx context.Context, request CreateRequest) (CreateOutc
 			providerErr.Code == CodeInvalidRequest || providerErr.Code == CodeIncompatibleVersion || providerErr.Code == CodeCapabilityUnavailable {
 			return CreateOutcome{}, err
 		}
+		if providerErr.Code == CodeUnknownSchema || providerErr.Code == CodeMalformedResponse {
+			return CreateOutcome{Status: CreateStatusQuarantined}, err
+		}
 	}
 	if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return CreateOutcome{Status: CreateStatusQuarantined}, typed(CodeCanceled, "create_database")
@@ -121,7 +124,14 @@ func (a *Adapter) Create(ctx context.Context, request CreateRequest) (CreateOutc
 
 func (a *Adapter) recoverCreate(ctx context.Context, request CreateRequest) (CreateOutcome, error) {
 	listed, err := a.List(ctx, ListRequest{Owner: request.Owner, IncludeExpired: true, AllVersions: true})
-	if err != nil || listed.Truncated || listed.Failures != 0 {
+	if err != nil {
+		var providerErr *Error
+		if errors.As(err, &providerErr) && (providerErr.Code == CodeUnknownSchema || providerErr.Code == CodeMalformedResponse) {
+			return CreateOutcome{Status: CreateStatusQuarantined}, err
+		}
+		return CreateOutcome{Status: CreateStatusQuarantined}, typed(CodeAmbiguousCreate, "create_database")
+	}
+	if listed.Truncated || listed.Failures != 0 {
 		return CreateOutcome{Status: CreateStatusQuarantined}, typed(CodeAmbiguousCreate, "create_database")
 	}
 	matches := make([]Workspace, 0, 1)
@@ -417,9 +427,10 @@ func (output databaseOutput) workspace() (Workspace, error) {
 	labels := make(map[string]string, len(output.Labels))
 	for key, raw := range output.Labels {
 		var value string
-		if json.Unmarshal(raw, &value) == nil {
-			labels[key] = value
+		if json.Unmarshal(raw, &value) != nil {
+			return Workspace{}, typed(CodeUnknownSchema, "list_databases")
 		}
+		labels[key] = value
 	}
 	return Workspace{
 		DatabaseID: output.DatabaseID, Profile: output.Profile, DatabaseName: output.DatabaseName,

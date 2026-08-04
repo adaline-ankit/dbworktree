@@ -30,7 +30,7 @@ type ProviderEvidence struct {
 }
 
 type EvidenceInput struct {
-	LeaseHandle     string
+	LeaseID         string
 	LeaseGeneration uint64
 	Repository      RepositoryEvidence
 	Provider        ProviderEvidence
@@ -52,7 +52,7 @@ type artifactReference struct {
 
 type subjectManifest struct {
 	SchemaVersion   int                 `json:"schemaVersion"`
-	LeaseHandle     string              `json:"leaseHandle"`
+	LeaseID         string              `json:"leaseId"`
 	LeaseGeneration uint64              `json:"leaseGeneration"`
 	Repository      RepositoryEvidence  `json:"repository"`
 	Provider        ProviderEvidence    `json:"provider"`
@@ -74,7 +74,7 @@ type EvidenceBundle struct {
 }
 
 func FinalizeEvidence(input EvidenceInput, occurrence Occurrence) (EvidenceBundle, error) {
-	if input.LeaseHandle == "" || input.LeaseGeneration == 0 || input.Repository.HeadCommit == "" || input.Provider.Name == "" {
+	if input.LeaseID == "" || input.LeaseGeneration == 0 || input.Repository.HeadCommit == "" || input.Provider.Name == "" {
 		return EvidenceBundle{}, typed(CodeInvalidRequest, "finalize_evidence")
 	}
 	migrations := append([]string(nil), input.Repository.MigrationDigests...)
@@ -104,7 +104,7 @@ func FinalizeEvidence(input EvidenceInput, occurrence Occurrence) (EvidenceBundl
 		}
 		return 0
 	})
-	subject := subjectManifest{SchemaVersion: 1, LeaseHandle: input.LeaseHandle, LeaseGeneration: input.LeaseGeneration, Repository: input.Repository, Provider: input.Provider, Artifacts: references, Limitations: limitations}
+	subject := subjectManifest{SchemaVersion: 1, LeaseID: input.LeaseID, LeaseGeneration: input.LeaseGeneration, Repository: input.Repository, Provider: input.Provider, Artifacts: references, Limitations: limitations}
 	subjectJSON, err := json.Marshal(subject)
 	if err != nil {
 		return EvidenceBundle{}, typed(CodeInvalidRequest, "finalize_evidence")

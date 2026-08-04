@@ -54,7 +54,18 @@ func TestNamedMigrationIsRepositoryBoundAndInjectsAuthorityOnlyInChildEnvironmen
 
 func TestNamedMigrationRejectsTraversalAndUnsafeRunnerOutput(t *testing.T) {
 	runner := &recordingCommandRunner{}
-	_, err := RunNamedMigration(context.Background(), runner, t.TempDir(), NamedMigration{Name: "migrate", RelativePath: "../escape.sql", Executable: "psql"}, "secret")
+	_, err := RunNamedMigration(context.Background(), runner, t.TempDir(), NamedMigration{Name: "migrate", RelativePath: "../escape.sql", Executable: "/usr/bin/psql"}, "secret")
+	assertLeaseCode(t, err, CodeSandboxDenied)
+
+	repoWithLink := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "outside.sql")
+	if err := os.WriteFile(outside, []byte("select current_user;"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(repoWithLink, "migration.sql")); err != nil {
+		t.Fatal(err)
+	}
+	_, err = RunNamedMigration(context.Background(), runner, repoWithLink, NamedMigration{Name: "migrate", RelativePath: "migration.sql", Executable: "/usr/bin/psql"}, "secret")
 	assertLeaseCode(t, err, CodeSandboxDenied)
 
 	runner.err = errors.New("postgres://secret-canary")
@@ -62,7 +73,7 @@ func TestNamedMigrationRejectsTraversalAndUnsafeRunnerOutput(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(repo, "migration.sql"), []byte("select 1;"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err = RunNamedMigration(context.Background(), runner, repo, NamedMigration{Name: "migrate", RelativePath: "migration.sql", Executable: "psql"}, "secret")
+	_, err = RunNamedMigration(context.Background(), runner, repo, NamedMigration{Name: "migrate", RelativePath: "migration.sql", Executable: "/usr/bin/psql"}, "secret")
 	if err == nil || strings.Contains(err.Error(), "secret-canary") {
 		t.Fatalf("runner error not safely typed: %v", err)
 	}
@@ -73,5 +84,17 @@ func TestKnownChildAuthorityIsRedactedFromCapturedOutput(t *testing.T) {
 	got := redactKnown([]byte("debug "+authority+" done"), []string{authority})
 	if strings.Contains(string(got), "secret-canary") || string(got) != "debug <redacted> done" {
 		t.Fatalf("redacted output = %q", got)
+	}
+}
+
+func TestChildEnvironmentDoesNotInheritBrokerSecrets(t *testing.T) {
+	t.Setenv("DBWORKTREE_BROKER_SECRET_CANARY", "must-not-cross-boundary")
+	environment := childEnvironment(map[string]string{"PGHOST": "127.0.0.1", "PGPASSWORD": "workspace-only"})
+	joined := strings.Join(environment, "\n")
+	if strings.Contains(joined, "BROKER_SECRET") || strings.Contains(joined, "must-not-cross-boundary") {
+		t.Fatalf("child inherited broker environment: %s", joined)
+	}
+	if !strings.Contains(joined, "PGPASSWORD=workspace-only") || !strings.Contains(joined, "LC_ALL=C") {
+		t.Fatalf("child environment omitted required values: %s", joined)
 	}
 }

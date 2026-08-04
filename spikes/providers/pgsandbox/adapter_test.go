@@ -124,6 +124,20 @@ func TestUnknownAndMalformedSchemasFailClosed(t *testing.T) {
 	}
 }
 
+func TestListRejectsNonStringLabelsAndCreatePreservesSchemaError(t *testing.T) {
+	payload := strings.Replace(fixture(t, "list-one-match-v0.5.0.json"), `"nonce-456"`, `42`, 1)
+	direct := &scriptedRunner{steps: []scriptedStep{{stdout: payload}}}
+	_, err := newTestAdapter(direct).List(context.Background(), ListRequest{Owner: "dbworktree", IncludeExpired: true, AllVersions: true})
+	assertErrorCode(t, err, CodeUnknownSchema)
+
+	recovery := &scriptedRunner{steps: []scriptedStep{{err: ErrResponseLost}, {stdout: payload}}}
+	outcome, err := newTestAdapter(recovery).Create(context.Background(), testCreateRequest())
+	assertErrorCode(t, err, CodeUnknownSchema)
+	if outcome.Status != CreateStatusQuarantined {
+		t.Fatalf("schema drift did not quarantine create: %#v", outcome)
+	}
+}
+
 func TestConnectionAuthorityIsSecretSafeAndResolvedByOpaqueID(t *testing.T) {
 	runner := &scriptedRunner{steps: []scriptedStep{{stdout: fixture(t, "connection-success-v0.5.0.json")}}}
 	authority, err := newTestAdapter(runner).ResolveConnection(context.Background(), "db-018f")
@@ -192,12 +206,44 @@ func TestLostCreateResponseQuarantinesZeroOrMultipleMatches(t *testing.T) {
 	}
 }
 
+func TestLostCreateResponseQuarantinesPartialListings(t *testing.T) {
+	base := fixture(t, "list-one-match-v0.5.0.json")
+	for _, test := range []struct {
+		name    string
+		payload string
+	}{
+		{name: "truncated", payload: strings.Replace(base, `"truncated": false`, `"truncated": true`, 1)},
+		{name: "profile failure", payload: strings.Replace(base, `"truncated": false`, `"truncated": false, "failures": [{"profile":"local-pg18","category":"io","message":"unavailable"}]`, 1)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			runner := &scriptedRunner{steps: []scriptedStep{{err: ErrResponseLost}, {stdout: test.payload}}}
+			outcome, err := newTestAdapter(runner).Create(context.Background(), testCreateRequest())
+			assertErrorCode(t, err, CodeAmbiguousCreate)
+			if outcome.Status != CreateStatusQuarantined {
+				t.Fatalf("partial listing was accepted: %#v", outcome)
+			}
+		})
+	}
+}
+
 func TestCreateDoesNotRecoverDeterministicSubprocessStartupFailure(t *testing.T) {
 	runner := &scriptedRunner{steps: []scriptedStep{{err: errors.New("binary not found")}}}
 	_, err := newTestAdapter(runner).Create(context.Background(), testCreateRequest())
 	assertErrorCode(t, err, CodeSubprocessFailure)
 	if len(runner.calls) != 1 {
 		t.Fatalf("deterministic startup failure triggered recovery: calls=%d", len(runner.calls))
+	}
+}
+
+func TestCreateQuarantinesUnknownProviderSchemaWithoutAcceptingRediscovery(t *testing.T) {
+	runner := &scriptedRunner{steps: []scriptedStep{
+		{stdout: fixture(t, "unknown-envelope-v0.6.0.json")},
+		{stdout: fixture(t, "list-one-match-v0.5.0.json")},
+	}}
+	outcome, err := newTestAdapter(runner).Create(context.Background(), testCreateRequest())
+	assertErrorCode(t, err, CodeUnknownSchema)
+	if outcome.Status != CreateStatusQuarantined || len(runner.calls) != 1 {
+		t.Fatalf("unknown schema was accepted through rediscovery: outcome=%#v calls=%d", outcome, len(runner.calls))
 	}
 }
 
