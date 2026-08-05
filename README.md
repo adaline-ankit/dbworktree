@@ -3,7 +3,7 @@
 Task-scoped PostgreSQL workspaces, capability leases, and verifiable evidence for coding agents.
 
 > [!WARNING]
-> This repository is in the U9 falsification spike. It is experimental, not production-safe, and does not yet make a security or reliability claim.
+> U9 finished with a **NARROW** decision. The repository is experimental, not production-safe, and does not yet make a security or reliability claim.
 
 ## The bet
 
@@ -11,9 +11,9 @@ Git worktrees isolate code, but coding agents still collide on shared developmen
 
 The project does **not** build another database branching engine or general SQL client. The first provider is [PGSandbox](https://github.com/LVTD-LLC/pgsandbox); the first decision is whether `dbworktree` adds enough task identity, recovery, capability, and evidence value over direct PGSandbox to justify existing as a separate project.
 
-## Current milestone: U9
+## Current milestone: narrowly scoped U1
 
-The only authorized implementation unit is the PGSandbox-overlap kill shot:
+The completed U9 PGSandbox-overlap kill shot proved:
 
 - pin and probe PGSandbox's machine-readable contract;
 - model one durable worktree lease;
@@ -23,9 +23,11 @@ The only authorized implementation unit is the PGSandbox-overlap kill shot:
 - produce a minimal deterministic evidence subject;
 - compare raw database MCP, direct PGSandbox, and `dbworktree` over the same provider.
 
-The result must be an explicit `go`, `narrow`, `upstream`, or `stop` decision. Durable product architecture does not begin before that gate.
+The measured outcome is **NARROW**: continue only with the durable worktree-lease and verifiable-evidence wedge above PGSandbox. The next authorized work is the bounded U1 foundation in the [decision record](spikes/results/decision.md); later units remain gated by the [PRD](docs/plans/agent-database-worktrees-prd.md). Read the [provider-capability record](spikes/results/provider-capabilities.md) for the exact proven and missing invariants.
 
-The measured U9 outcome is **NARROW**: continue only with the durable worktree-lease and verifiable-evidence wedge above PGSandbox. Read the [decision record](spikes/results/decision.md) and [provider-capability record](spikes/results/provider-capabilities.md).
+## Development checks
+
+Pull requests run the credential-free Go suite, race detector, vet, module verification, and CodeQL. Live PGSandbox tests remain explicit opt-in evidence because hosted CI does not have the pinned local provider environment. See [CONTRIBUTING.md](CONTRIBUTING.md) for commands and claim boundaries.
 
 ## Security boundary
 
