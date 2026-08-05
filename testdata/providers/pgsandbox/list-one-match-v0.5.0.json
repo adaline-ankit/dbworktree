@@ -1,0 +1,32 @@
+{
+  "ok": true,
+  "summary": "Tool completed successfully.",
+  "warnings": [],
+  "errors": [],
+  "detailHandles": [],
+  "result": {
+    "scope": "allVersions",
+    "profiles": ["local-pg18"],
+    "databases": [
+      {
+        "databaseId": "db-018f",
+        "profile": "local-pg18",
+        "databaseName": "pgsandbox_task_018f",
+        "roleName": "pgsandbox_role_018f",
+        "owner": "dbworktree",
+        "purpose": "task task-123",
+        "labels": {
+          "clientRequestId": "request-123",
+          "ownershipNonce": "nonce-456"
+        },
+        "createdAt": "2026-08-05T11:30:00Z",
+        "expiresAt": "2026-08-05T12:30:00Z",
+        "deletedAt": null,
+        "expired": false,
+        "ttlStatus": "active",
+        "expiresInSeconds": 3600
+      }
+    ],
+    "truncated": false
+  }
+}

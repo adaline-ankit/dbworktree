@@ -1,0 +1,26 @@
+{
+  "ok": true,
+  "summary": "Tool completed successfully.",
+  "warnings": [],
+  "errors": [],
+  "detailHandles": [],
+  "result": {
+    "databaseId": "db-018f",
+    "databaseName": "pgsandbox_task_018f",
+    "expiresAt": "2026-08-05T12:30:00Z",
+    "connectionString": "opaque-authority-super-secret-canary",
+    "connectionStrings": {
+      "direct": "opaque-authority-super-secret-canary",
+      "localContainer": "opaque-container-authority-super-secret-canary"
+    },
+    "connectionStringRedacted": "<redacted-connection-authority>",
+    "connectionStringsRedacted": {
+      "direct": "<redacted-direct-authority>",
+      "localContainer": "<redacted-container-authority>"
+    },
+    "connectionUsage": {
+      "direct": "Use from host commands.",
+      "localContainer": "Use from Dockerized app services."
+    }
+  }
+}

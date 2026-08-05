@@ -1,0 +1,49 @@
+name: Bug report
+description: Report a reproducible defect without including secrets or database contents.
+title: "bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Never paste credentials, DSNs, SQL values, prompts, or private database contents.
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Observed behavior
+      description: What happened, including the typed error or redacted output.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: Include exact versions and a synthetic or redacted fixture.
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: dbworktree commit
+      placeholder: Full Git commit SHA
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Go, PostgreSQL, PGSandbox, and client versions as applicable.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety check
+      options:
+        - label: I removed credentials, DSNs, SQL values, prompts, and private data.
+          required: true

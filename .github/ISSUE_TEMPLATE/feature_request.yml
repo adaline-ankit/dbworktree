@@ -1,0 +1,51 @@
+name: Feature request
+description: Propose a capability tied to measured agent-database work.
+title: "proposal: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and user
+      description: Describe the concrete task, current workaround, and who experiences it.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Link reproducible failures, benchmarks, or user reports. Separate observation from hypothesis.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Smallest useful outcome
+      description: State a falsifiable success threshold and direct baseline.
+    validations:
+      required: true
+  - type: dropdown
+    id: unit
+    attributes:
+      label: Closest PRD unit
+      options:
+        - U1 durable lease core
+        - U2 provider and secret containment
+        - U10 sandboxed repository execution
+        - U3 CLI and MCP parity
+        - U4 schema context retrieval
+        - U5 mutation evidence
+        - U6 recovery and telemetry
+        - U7 benchmark decision
+        - U8 public alpha
+        - U11 external provider
+        - Not mapped
+    validations:
+      required: true
+  - type: checkboxes
+    id: boundary
+    attributes:
+      label: Scope boundary
+      options:
+        - label: This proposal does not assume a hosted control plane, GUI, arbitrary SQL tool, or production access.
+          required: true

@@ -1,0 +1,26 @@
+{
+  "ok": true,
+  "summary": "Tool completed successfully.",
+  "warnings": [],
+  "errors": [],
+  "detailHandles": [],
+  "result": {
+    "databaseId": "db-018f",
+    "profile": "local-pg18",
+    "resolvedProfile": "local-pg18",
+    "resolvedPostgresVersion": "18",
+    "databaseName": "pgsandbox_task_018f",
+    "roleName": "pgsandbox_role_018f",
+    "expiresAt": "2026-08-05T12:30:00Z",
+    "connectionStringRedacted": "<redacted-connection-authority>",
+    "connectionStringsRedacted": {
+      "direct": "<redacted-direct-authority>",
+      "localContainer": "<redacted-container-authority>"
+    },
+    "connectionUsage": {
+      "direct": "Use from host commands.",
+      "localContainer": "Use from Dockerized app services."
+    },
+    "installedExtensions": ["pgcrypto"]
+  }
+}
